@@ -1,0 +1,303 @@
+/* Register.css - Fixed full-width layout */
+@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;900&display=swap");
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow-x: hidden;
+  margin: 0;
+  padding: 0;
+}
+
+#root {
+  width: 100%;
+  height: 100%;
+}
+
+body {
+  font-family: 'Poppins', sans-serif;
+}
+
+.pk-screen {
+  display: flex;
+  min-height: 100vh;
+  width: 100vw;
+  background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4c1d95 100%);
+  overflow-x: hidden;
+}
+
+.pk-side {
+  width: 280px;
+  min-width: 280px;
+  background: rgba(0, 0, 0, .35);
+  border-right: 1px solid rgba(255, 255, 255, .15);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 30px 20px;
+  color: #fff;
+  gap: 20px;
+  text-align: center;
+}
+
+.pk-brand {
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  line-height: 1.3;
+  color: #a78bfa;
+  text-shadow: 0 0 16px rgba(167, 139, 250, .4);
+  margin: 0;
+}
+
+.pk-logo {
+  font-size: 42px;
+  margin-top: 10px;
+  filter: drop-shadow(0 0 8px rgba(255, 255, 255, .3));
+}
+
+.pk-welcome {
+  font-size: 16px;
+  color: rgba(255, 255, 255, .75);
+  margin-top: 10px;
+  font-weight: 600;
+}
+
+.pk-main {
+  flex: 1;
+  padding: 20px;
+  overflow-y: auto;
+  background: radial-gradient(circle at center, rgba(139, 92, 246, .15) 0%, transparent 70%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pk-auth-container {
+  max-width: 480px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.pk-container {
+  background: rgba(0, 0, 0, .25);
+  border: 1px solid rgba(255, 255, 255, .15);
+  border-radius: 20px;
+  padding: 32px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .3);
+}
+
+.pk-header {
+  margin-bottom: 28px;
+  text-align: center;
+}
+
+.pk-title {
+  color: #fff;
+  font-weight: 900;
+  letter-spacing: .5px;
+  font-size: 28px;
+  margin: 0 0 8px 0;
+}
+
+.pk-subtitle {
+  color: rgba(255, 255, 255, .75);
+  font-size: 14px;
+  margin: 0;
+}
+
+.pk-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.pk-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pk-label {
+  font-size: 13px;
+  color: rgba(255, 255, 255, .85);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+}
+
+.pk-input {
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, .2);
+  background: rgba(0, 0, 0, .35);
+  color: #fff;
+  border-radius: 12px;
+  font-size: 16px;
+  font-family: 'Poppins', sans-serif;
+  transition: border .2s, box-shadow .2s;
+}
+
+.pk-input:focus {
+  outline: none;
+  border-color: rgba(139, 92, 246, .8);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, .25);
+}
+
+.pk-input::placeholder {
+  color: rgba(255, 255, 255, .5);
+}
+
+.pk-error-text {
+  color: #ef4444;
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.pk-btn {
+  padding: 14px 24px;
+  border: none;
+  border-radius: 12px;
+  font-weight: 900;
+  letter-spacing: .5px;
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .3);
+  transition: .15s;
+  font-size: 16px;
+  text-decoration: none;
+  display: inline-block;
+  text-align: center;
+}
+
+.pk-btn:hover {
+  transform: translateY(-2px);
+}
+
+.pk-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.pk-btn-full {
+  width: 100%;
+  display: block;
+}
+
+.pk-primary {
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+}
+
+.pk-check {
+  background: linear-gradient(135deg, #64748b 0%, #475569 100%);
+}
+
+.pk-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0;
+  color: rgba(255, 255, 255, .5);
+  font-size: 14px;
+}
+
+.pk-divider::before,
+.pk-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, .15);
+}
+
+@media (max-width: 768px) {
+  .pk-screen {
+    flex-direction: column;
+  }
+  
+  .pk-side {
+    width: 100%;
+    min-width: 100%;
+    padding: 20px;
+    border-right: none;
+    border-bottom: 1px solid rgba(255, 255, 255, .15);
+  }
+  
+  .pk-brand {
+    font-size: 24px;
+  }
+  
+  .pk-logo {
+    font-size: 36px;
+    margin-top: 8px;
+  }
+  
+  .pk-welcome {
+    font-size: 14px;
+    margin-top: 8px;
+  }
+  
+  .pk-main {
+    padding: 16px;
+  }
+  
+  .pk-container {
+    padding: 24px;
+    border-radius: 16px;
+  }
+  
+  .pk-title {
+    font-size: 24px;
+  }
+}
+
+@media (max-width: 480px) {
+  .pk-side {
+    padding: 16px;
+  }
+  
+  .pk-brand {
+    font-size: 20px;
+  }
+  
+  .pk-logo {
+    font-size: 32px;
+  }
+  
+  .pk-main {
+    padding: 12px;
+  }
+  
+  .pk-container {
+    padding: 20px;
+  }
+  
+  .pk-title {
+    font-size: 22px;
+  }
+  
+  .pk-subtitle {
+    font-size: 13px;
+  }
+  
+  .pk-input {
+    padding: 12px 14px;
+    font-size: 15px;
+  }
+  
+  .pk-btn {
+    padding: 12px 20px;
+    font-size: 15px;
+  }
+  
+  .pk-error-text {
+    font-size: 12px;
+  }
+}

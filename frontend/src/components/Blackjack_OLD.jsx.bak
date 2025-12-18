@@ -1,0 +1,572 @@
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+
+const API = 'https://cattle.cse.buffalo.edu/CSE442/2025-Fall/cse-442l/alamintu/Blackjack.php';
+const BAL = 'https://cattle.cse.buffalo.edu/CSE442/2025-Fall/cse-442l/alamintu/balance.php';
+
+export default function Blackjack() {
+  const navigate = useNavigate();
+  const [message, setMessage] = useState('');
+  const [balance, setBalance] = useState(0);
+  const [bet, setBet] = useState(0);
+  const [dealer_faceup, setFaceup] = useState(0);
+  const [dealer_facedown, setFacedown] = useState(0);
+  const [current_player_cards, setCurrentPlayerCards] = useState("");
+  const [all_player_cards, setAllPlayerCards] = useState("");
+  const [dealer_extra_cards, setDealerExtraCards] = useState("");
+  const [all_dealer_extra_cards, setAllDealerExtraCards] = useState("");
+  const [numHits, setNumHits] = useState(0);
+  const [isFacedown, setisFacedown] = useState(true);
+  const [result_message, setResultMessage] = useState("");
+  const [isGameEnded, setGameEnd] = useState(false);
+  const [cardsDealt, setCardsDealt] = useState(false);
+  const [betZero, setBetZero] = useState(false);
+  const [balanceLow, setBalanceLow] = useState(false);
+  const animatedCardsRef = useRef(new Set());
+  const bustProcessedRef = useRef(false);
+
+  const showMessage = (text) => {
+    setMessage(text);
+    setTimeout(() => setMessage(''), 3000);
+  };
+
+  const formatBet = (num) => num.toString().padStart(3, "0");
+  const increaseBet = () => setBet((prev) => Math.min(prev + 1, 999));
+  const decreaseBet = () => setBet((prev) => Math.max(prev - 1, 0));
+
+  const fetchGameData = async () => {
+    try {
+      const res = await fetch(API, { credentials: 'include' });
+      const data = await res.json();
+      if (data && typeof data === 'object') {
+        if ('bet' in data) setBet(Number(data.bet) || 0);
+        if ('dealer_faceup' in data) setFaceup(data.dealer_faceup);
+        if ('dealer_facedown' in data) setFacedown(data.dealer_facedown);
+        if ('player_cards' in data) setAllPlayerCards(data.player_cards);
+        if ('dealer_extra_cards' in data) setAllDealerExtraCards(data.dealer_extra_cards);
+      }
+      if (data?.error) {
+        console.error(data.error);
+        showMessage('Failed to load game info: ' + data.error);
+      }
+      return data;
+    } catch (err) {
+      console.error('Fetch error:', err);
+      showMessage('Error connecting to server: ' + err.message);
+      return null;
+    }
+  };
+
+  const fetchBalance = async () => {
+    try {
+      const res = await fetch(BAL, { method: "GET", credentials: "include" });
+      const data = await res.json();
+      if (data.ok) setBalance(data.balance);
+    } catch (err) {
+      console.error("Failed to fetch balance:", err);
+    }
+  };
+
+  const setValues = async (overrideBet = bet) => {
+    try {
+      const response = await fetch(API, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bet: overrideBet }),
+      });
+      let data = null;
+      try { data = await response.json(); } catch {}
+      if (response.ok) {
+        //showMessage('Initialized successfully');
+      } else {
+        if (data) console.error(data);
+        //showMessage((data && (data.message || data.error)) || 'Failed to initialize');
+      }
+    } catch (err) {
+      console.error(err);
+      showMessage('Error connecting to server');
+    }
+  };
+
+  const updateBalance = async () => {
+    try {
+      const response = await fetch(API, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hits: numHits }),
+      });
+      let data = null;
+      try { data = await response.json(); } catch {}
+      if (response.ok) {
+        //showMessage('Updated balance successfully');
+      } else {
+        if (data) console.error(data);
+        //showMessage((data && (data.message || data.error)) || 'Failed to update');
+      }
+    } catch (err) {
+      console.error(err);
+      showMessage('Error connecting to server');
+    }
+  };
+
+  useEffect(() => {
+    fetchGameData();
+    fetchBalance();
+  }, []);
+
+  // ---- Card component ----
+  const Card = ({ number, faceUp = true, index = 0 }) => {
+    const delay = `${index * 0.08}s`;
+    if (!number || !faceUp) {
+      const backKey = `back-${index}`;
+      if (!animatedCardsRef.current.has(backKey)) {
+        animatedCardsRef.current.add(backKey);
+      }
+      return (
+        <div className="bj-card bj-back bj-deal" style={{ animationDelay: delay }}>
+          <div className="bj-back-tex" />
+        </div>
+      );
+    }
+
+    const cardnum = number - 1;
+    const cardvalue = Math.floor(cardnum / 4) + 1;
+    const suitIndex = cardnum % 4;
+    const suits = ["spades", "hearts", "clubs", "diamonds"];
+    const cardsuit = suits[suitIndex];
+    const suitSymbol = { spades: "♠", hearts: "♥", clubs: "♣", diamonds: "♦" }[cardsuit] || "•";
+    const red = cardsuit === "hearts" || cardsuit === "diamonds";
+    
+    const rankMap = { 1: "A", 11: "J", 12: "Q", 13: "K" };
+    const rank = rankMap[cardvalue] || String(cardvalue);
+
+    const cardKey = `card-${number}`;
+    const shouldAnimate = !animatedCardsRef.current.has(cardKey);
+    if (shouldAnimate) {
+      animatedCardsRef.current.add(cardKey);
+    }
+    const cardClasses = [
+      "bj-card",
+      red ? "bj-red" : "bj-blue",
+      shouldAnimate ? "bj-card-animate" : ""
+    ].filter(Boolean).join(" ");
+
+    return (
+      <div className={cardClasses} style={{ animationDelay: delay }}>
+        <div className="bj-corner bj-tl">
+          <div className="bj-rank">{rank}</div>
+          <div className="bj-suit">{suitSymbol}</div>
+        </div>
+        <div className="bj-center">{suitSymbol}</div>
+        <div className="bj-corner bj-br">
+          <div className="bj-rank">{rank}</div>
+          <div className="bj-suit">{suitSymbol}</div>
+        </div>
+      </div>
+    );
+  };
+
+  const playerCardsCreate = useMemo(() => {
+    const cards = current_player_cards.split(',').filter(s => s);
+    return cards.map((element, index) => (
+      <Card key={index} number={parseInt(element)} faceUp={true} index={index} />
+    ));
+  }, [current_player_cards]);
+
+  const dealerCardsCreate = useMemo(() => {
+    const extra = (dealer_extra_cards || "").split(',').filter(s => s && s !== '0').map(s => parseInt(s));
+    const cards = [dealer_faceup, dealer_facedown, ...extra].filter(n => n);
+    return cards.map((num, index) => {
+      if (index === 1 && isFacedown) {
+        return <Card key={index} number={null} faceUp={false} index={index} />;
+      }
+      return <Card key={index} number={parseInt(num)} faceUp={true} index={index} />;
+    });
+  }, [dealer_faceup, dealer_facedown, dealer_extra_cards, isFacedown]);
+
+  // ---- Game logic ----
+  function getDealerTotal() {
+    const cards = dealer_extra_cards.split(",").filter(s => s && s !== '0');
+    let total = 0;
+    let numAces = 0;
+
+    let faceup_value = Math.floor((parseInt(dealer_faceup)-1)/4) + 1;
+    let facedown_value = Math.floor((parseInt(dealer_facedown)-1)/4) + 1;
+    if (faceup_value > 10) {
+        faceup_value = 10;
+    }
+    if (facedown_value > 10) {
+        facedown_value = 10;
+    }
+
+    if (faceup_value == 1 && facedown_value == 10 || faceup_value == 10 && facedown_value == 1) {
+        return 21;
+    }
+
+    //add faceup value
+    if (faceup_value == 1) {
+        numAces++;
+    } else {
+        total += faceup_value;
+    }
+
+    //add facedown value
+    if (facedown_value == 1) {
+        numAces++;
+    } else {
+        total += facedown_value;
+    }
+
+    cards.forEach(element => {
+      let e = Math.floor((parseInt(element)-1)/4)+1;
+      if (e > 10) {
+        e = 10;
+      }
+      if (e == 1) {
+        numAces++;
+      }
+      else {
+        total += e;
+      }
+    });
+
+        while (numAces != 0) {
+            if ((total + 11) > (21 - (numAces-1))) { //if adding 11 would bust, add 1 instead
+                total += 1;
+            } else {
+                total += 11;
+            }
+            numAces--;
+        }
+
+        if (total > 21) {
+            return "BUST";
+        } else {
+            return total;
+        }
+    }
+
+  function getPlayerTotal() {
+    const cards = current_player_cards.split(",").filter(s => s && s !== '0');
+    let total = 0;
+    let numAces = 0;
+
+    cards.forEach(element => {
+      let e = Math.floor((parseInt(element) - 1) / 4) + 1;
+      if (e > 10) {
+        e = 10;
+      }
+      if (e == 1) {
+        numAces++;
+      }
+      else {
+        total += e;
+      }
+    });
+
+    
+    
+    while (numAces != 0) {
+        if ((total + 11) > (21 - (numAces-1))) { //if adding 11 would bust, add 1 instead
+            total += 1;
+        } else {
+            total += 11;
+        }
+        numAces--;
+    }
+    
+
+    if (total > 21) {
+      if (!isGameEnded && !bustProcessedRef.current) {
+        bustProcessedRef.current = true;
+        playerBusted();
+      }
+      return "BUST";
+    }
+    return total;
+  }
+
+  function hit() {
+    const cards = all_player_cards.split(',');
+    const newCard = cards[numHits + 2] ? "," + cards[numHits + 2] : "";
+    setNumHits(numHits + 1);
+    return current_player_cards + newCard;
+  }
+
+  async function deal() {
+    animatedCardsRef.current.clear();
+    setBetZero(false);
+    setBalanceLow(false);
+    bustProcessedRef.current = false;
+    if (bet === 0) {
+      setBetZero(true);
+    } else if (bet > balance) {
+      setBalanceLow(true);
+    } else {
+      await setValues();
+      const data = await fetchGameData();
+      if (data && typeof data === 'object') {
+        const pcs = (data.player_cards || '').split(',');
+        const twocs = pcs.slice(0, 2).join(',');
+        setFacedown(data.dealer_facedown);
+        setFaceup(data.dealer_faceup);
+        setCurrentPlayerCards(twocs);
+        setisFacedown(true);
+        setCardsDealt(true);
+      }
+    }
+  }
+
+  async function stand() {
+    await updateBalance();
+    const data = await fetchGameData();
+    if (data && typeof data === 'object') {
+      setisFacedown(false);
+      setResultMessage(data.result_message);
+      setGameEnd(true);
+      setDealerExtraCards(all_dealer_extra_cards);
+    }
+  }
+
+  async function playerBusted() {
+    await updateBalance();
+    const data = await fetchGameData();
+    if (data && typeof data === 'object') {
+      setisFacedown(false);
+      setResultMessage(data.result_message);
+      setGameEnd(true);
+      setDealerExtraCards("");
+    }
+  }
+
+  async function playAgain() {
+    animatedCardsRef.current.clear();
+    setBet(0);
+    await setValues(0);
+    setCurrentPlayerCards("");
+    setDealerExtraCards("");
+    setisFacedown(true);
+    setResultMessage("");
+    setGameEnd(false);
+    setBetZero(false);
+    setBalanceLow(false);
+    setCardsDealt(false);
+    setNumHits(0);
+    bustProcessedRef.current = false;
+    await fetchBalance();
+  }
+
+  function getFaceupValue() {
+    let value = Math.floor((parseInt(dealer_faceup)-1)/4) + 1;
+    if (value == 11 || value == 12 || value == 13) {
+      return 10;
+    } else if (value == 1) {
+      return 11;
+    } else {
+      return value;
+    }
+  }
+
+  return (
+    <div className="bj-screen">
+      <style>{baseCss}</style>
+
+      {/* Left Side */}
+      <div className="bj-side">
+        <h1 className="bj-brand">GAMBLERS<br />PARADISE</h1>
+        <div className="bj-logo">♠♥♦♣</div>
+        <div className="bj-stats">
+          <div className="bj-stat">
+            <div className="bj-stat-l">Balance</div>
+            <div className="bj-stat-v">${balance}</div>
+          </div>
+          <div className="bj-stat">
+            <div className="bj-stat-l">Bet</div>
+            <div className="bj-stat-v">${bet}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main */}
+      <div className="bj-main">
+        <div className="bj-container">
+          <div className="bj-header">
+            <h2 className="bj-title">Blackjack</h2>
+          </div>
+
+          {!cardsDealt ? ( //before cards are dealt
+            <div className="bj-bet-section">
+              <div className="bj-bet-controls">
+                <div className="bj-digital-screen">{formatBet(bet)}</div>
+                <div className="bj-arrows">
+                  <button className="bj-arrow-btn" onClick={increaseBet}>▲</button>
+                  <button className="bj-arrow-btn" onClick={decreaseBet}>▼</button>
+                </div>
+              </div>
+              <button className="bj-btn bj-primary" onClick={deal}>Deal</button>
+              {betZero && <div className="bj-status bj-error">Please enter a bet higher than 0!</div>}
+              {balanceLow && <div className="bj-status bj-error">Not enough points in your balance for that bet!</div>}
+
+              {/* Back link */}
+              <div style={{ textAlign: "center", marginTop: "16px" }}>
+                <button
+                  className="bj-back"
+                  onClick={async () => {
+                    await playAgain();
+                    navigate("/LandingPage");
+                  }}
+                >
+                  ← Back to Games
+                </button>
+              </div>
+            </div>
+          ) : ( //after cards are dealt / after you click deal
+            <div className="bj-game-section">
+              {/* Dealer */}
+              <div className="bj-seat">
+                <div className="bj-label">Dealer {isGameEnded ? `: ${getDealerTotal()}` : `: ${getFaceupValue()}`}</div>
+                <div className="bj-hand">{dealerCardsCreate}</div>
+              </div>
+
+              {/* Player */}
+              <div className="bj-seat">
+                <div className="bj-label">Player: {getPlayerTotal()}</div>
+                <div className="bj-hand">{playerCardsCreate}</div>
+              </div>
+
+              {/* Actions */}
+              {isGameEnded ? ( //after game ended / after you click stand
+                <div className="bj-actions">
+                  <div className="bj-status bj-result">{result_message}</div>
+                  <button className="bj-btn bj-primary" onClick={playAgain}>Play Again</button>
+                  {/* Back link */}
+                  <div style={{ textAlign: "center", marginTop: "16px" }}>
+                    <button
+                      className="bj-back"
+                      onClick={async () => {
+                        await playAgain();
+                        navigate("/LandingPage");
+                      }}
+                    >
+                      ← Back to Games
+                    </button>
+                  </div>
+                </div>
+              ) : ( //before game ended
+                <div className="bj-actions">
+                  <button className="bj-btn bj-hit" onClick={() => setCurrentPlayerCards(hit())}>Hit</button>
+                  <button className="bj-btn bj-stand" onClick={stand}>Stand</button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {message && <div className="bj-status">{message}</div>}
+
+          
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const baseCss = `
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;900&display=swap');
+
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Poppins',sans-serif;overflow-x:hidden}
+
+.bj-screen{display:flex;min-height:100vh;background:linear-gradient(135deg,#1e1b4b 0%,#312e81 50%,#4c1d95 100%)}
+.bj-side{width:280px;min-width:280px;background:rgba(0,0,0,.35);border-right:1px solid rgba(255,255,255,.15);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:30px 20px;color:#fff;gap:20px}
+.bj-brand{font-size:28px;font-weight:900;letter-spacing:1px;text-align:center;line-height:1.3;color:#a78bfa;text-shadow:0 0 16px rgba(167,139,250,.4)}
+.bj-logo{font-size:42px;margin-top:10px;filter:drop-shadow(0 0 8px rgba(255,255,255,.3))}
+.bj-main{flex:1;padding:20px;overflow-y:auto;background:radial-gradient(circle at center,rgba(139,92,246,.15) 0%,transparent 70%)}
+.bj-container{max-width:1400px;margin:0 auto;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.15);border-radius:20px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.bj-header{margin-bottom:16px;text-align:center}
+.bj-title{color:#fff;font-weight:900;letter-spacing:.5px;font-size:clamp(16px, 4vw, 24px)}
+.bj-stats{display:flex;gap:12px;flex-wrap:wrap}
+.bj-stat{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);padding:10px 16px;border-radius:12px;display:flex;flex-direction:column;align-items:center;min-width:100px}
+.bj-stat-l{font-size:11px;color:rgba(255,255,255,.75);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px}
+.bj-stat-v{font-size:20px;color:#4ade80;font-weight:900;text-shadow:0 0 10px rgba(74,222,128,.5)}
+
+.bj-bet-section{display:flex;flex-direction:column;align-items:center;gap:20px;padding:20px}
+.bj-bet-controls{display:flex;flex-direction:column;align-items:center;gap:12px}
+.bj-digital-screen{font-size:48px;font-weight:900;color:#4ade80;text-shadow:0 0 20px rgba(74,222,128,.6);font-family:ui-monospace,Menlo,Consolas,monospace;padding:16px 32px;background:rgba(0,0,0,.4);border:2px solid rgba(74,222,128,.3);border-radius:12px}
+.bj-arrows{display:flex;gap:8px}
+.bj-arrow-btn{width:50px;height:50px;border:none;border-radius:8px;background:linear-gradient(135deg,#8b5cf6 0%,#7c3aed 100%);color:#fff;font-size:20px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.3);transition:.15s;font-weight:900}
+.bj-arrow-btn:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.4)}
+
+.bj-game-section{display:flex;flex-direction:column;gap:24px;padding:20px}
+.bj-seat{display:flex;flex-direction:column;align-items:center;gap:12px}
+.bj-label{font-size:18px;font-weight:900;color:#fff;text-shadow:0 0 10px rgba(255,255,255,.3)}
+.bj-hand{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.bj-card{width:64px;height:88px;background:#fff;border-radius:10px;box-shadow:0 8px 16px rgba(0,0,0,.35);position:relative;overflow:hidden;transform-style:preserve-3d;color:#0b1324;backface-visibility:hidden;will-change:transform, opacity;transform:translateZ(0);flex-shrink:0;display:flex;flex-direction:column;justify-content:space-between;padding:6px}
+.bj-back{background:linear-gradient(135deg,#2563eb 0%,#1e40af 100%)}
+.bj-back-tex{position:absolute;inset:0;background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.12) 0 10px,transparent 10px 20px),repeating-linear-gradient(-45deg,rgba(255,255,255,.12) 0 10px,transparent 10px 20px)}
+.bj-deal{animation:bj-deal .5s ease}
+.bj-card-animate{animation:bj-deal .5s ease,bj-flip .45s ease}
+@keyframes bj-deal{0%{transform:translateY(-80px);opacity:0}100%{transform:translateY(0);opacity:1}}
+@keyframes bj-flip{0%{transform:rotateY(90deg)}100%{transform:rotateY(0)}}
+.bj-red,.bj-red .bj-rank,.bj-red .bj-suit,.bj-red .bj-center{color:#dc2626}
+.bj-blue,.bj-blue .bj-rank,.bj-blue .bj-suit,.bj-blue .bj-center{color:#3b82f6}
+.bj-corner{position:absolute;display:flex;flex-direction:column;align-items:center;font-weight:900;line-height:1}
+.bj-tl{top:6px;left:6px}
+.bj-br{bottom:6px;right:6px;transform:rotate(180deg)}
+.bj-rank{font-size:16px}
+.bj-suit{font-size:14px}
+.bj-center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:28px;opacity:.22;font-weight:900}
+
+.bj-actions{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%}
+.bj-btnrow{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:100%}
+.bj-btn{padding:12px 20px;border:none;border-radius:12px;font-weight:900;letter-spacing:.5px;color:#fff;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.3);transition:.15s;font-size:clamp(12px, 2vw, 16px);white-space:nowrap}
+.bj-btn:hover{transform:translateY(-2px)}
+.bj-btn:disabled{opacity:0.6;cursor:not-allowed}
+.bj-primary{background:linear-gradient(135deg,#8b5cf6 0%,#7c3aed 100%)}
+.bj-hit{background:linear-gradient(135deg,#10b981 0%,#059669 100%)}
+.bj-stand{background:linear-gradient(135deg,#3b82f6 0%,#2563eb 100%)}
+
+.bj-status{margin-top:10px;background:rgba(74,222,128,.18);color:#4ade80;border:1px solid rgba(74,222,128,.3);border-radius:12px;padding:10px;text-align:center;font-weight:800;font-size:clamp(12px, 2vw, 14px);word-wrap:break-word}
+.bj-status.bj-error{background:rgba(239,68,68,.18);color:#ef4444;border-color:rgba(239,68,68,.3)}
+.bj-status.bj-result{background:rgba(255,193,7,.18);color:#ffc107;border-color:rgba(255,193,7,.3);font-size:clamp(18px, 4vw, 28px)}
+
+.bj-back{display:inline-block;margin-top:6px;color:rgba(255,255,255,.85);text-decoration:none;font-weight:800;cursor:pointer;background:none;padding:8px 16px;font-size:clamp(12px, 2vw, 14px);border:none}
+.bj-back:hover{color:#fff}
+
+@media (max-width: 1024px){
+  .bj-side{width:220px;min-width:220px;padding:26px 16px}
+  .bj-brand{font-size:26px}
+  .bj-logo{font-size:36px}
+}
+
+@media (max-width: 768px){
+  .bj-screen{flex-direction:column;min-height:100vh}
+  .bj-side{width:100%;min-width:100%;flex-direction:row;justify-content:space-between;padding:14px 20px;align-items:center}
+  .bj-brand{font-size:20px;line-height:1.2}
+  .bj-logo{font-size:28px;margin-top:0}
+  .bj-main{padding:16px}
+  .bj-container{padding:12px;border-radius:16px}
+  .bj-card{width:56px;height:78px}
+  .bj-rank{font-size:14px}
+  .bj-suit{font-size:12px}
+  .bj-center{font-size:22px}
+  .bj-digital-screen{font-size:36px;padding:12px 24px}
+  .bj-arrow-btn{width:40px;height:40px;font-size:16px}
+}
+
+@media (max-width: 480px){
+  .bj-side{padding:12px 16px}
+  .bj-brand{font-size:18px}
+  .bj-logo{font-size:24px}
+  .bj-main{padding:12px}
+  .bj-container{padding:10px}
+  .bj-card{width:48px;height:68px}
+  .bj-rank{font-size:12px}
+  .bj-suit{font-size:10px}
+  .bj-center{font-size:18px}
+  .bj-digital-screen{font-size:28px;padding:10px 20px}
+  .bj-arrow-btn{width:36px;height:36px;font-size:14px}
+  .bj-btn{padding:10px 14px;font-size:13px}
+}
+`;

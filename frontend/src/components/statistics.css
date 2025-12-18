@@ -1,0 +1,47 @@
+/* Light purple background */
+.stats-page {
+  height: 100vh;
+  background: #efe6ff; /* light purple */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Dark purple bar at the top */
+.top-bar {
+  background: #4b2e83; /* dark purple */
+  color: white;
+  padding: 16px 24px;
+}
+
+.top-bar h1 {
+  margin: 0;
+  letter-spacing: 2px;
+}
+
+/* Simple grid of cards */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  padding: 16px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.stat-card {
+  background: white;
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.06);
+}
+
+.label {
+  font-weight: 600;
+  color: #4b2e83;
+  margin-bottom: 8px;
+}
+
+.value {
+  font-size: 1.25rem;
+}

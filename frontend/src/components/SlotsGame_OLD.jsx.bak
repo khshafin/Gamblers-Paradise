@@ -1,0 +1,305 @@
+import React, { useRef, useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import slotReel from "../assets/slotreel.webp";
+
+const SlotMachine = () => {
+  const slotsRef = useRef(null);
+  const [spinning, setSpinning] = useState(false);
+  const [bet, setBet] = useState(0);
+  const [message, setMessage] = useState("");
+  const [balance, setBalance] = useState(0);
+  const navigate = useNavigate();
+
+  const fetchBalance = async () => {
+    try {
+      const res = await fetch(
+        "https://cattle.cse.buffalo.edu/CSE442/2025-Fall/cse-442l/alamintu/balance.php",
+        { method: "POST", credentials: "include" }
+      );
+      const data = await res.json();
+      if (data.ok) setBalance(data.balance);
+    } catch (err) {
+      console.error("Failed to fetch balance:", err);
+    }
+  };
+
+  useEffect(() => { fetchBalance(); }, []);
+
+  const spinRequest = async () => {
+    if (bet <= 0) return setMessage("Please set a bet before spinning!");
+    if (bet > balance) return setMessage("You don't have enough balance!");
+
+    setSpinning(true);
+    setMessage("Spinning...");
+
+    try {
+      const res = await fetch(
+        "https://cattle.cse.buffalo.edu/CSE442/2025-Fall/cse-442l/alamintu/slots.php",
+        { method: "POST", credentials: "include", body: new URLSearchParams({ bet }) }
+      );
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.message);
+
+      const reels = slotsRef.current.querySelectorAll(".reel");
+      const iconHeight = 79;
+      const spinDuration = 1500;
+
+      reels.forEach((reel) => {
+        reel.style.transition = "none";
+        const currentY = parseFloat(reel.style.backgroundPositionY?.replace("px", "")) || 0;
+        const spinDistance = currentY + 6000 + Math.random() * 1000;
+        reel.style.transition = `background-position-y ${spinDuration}ms linear`;
+        reel.style.backgroundPositionY = `${spinDistance}px`;
+      });
+
+      setTimeout(() => {
+        reels.forEach((reel, i) => {
+          const targetIndex = data.indexes[i];
+          const finalOffset = targetIndex * iconHeight;
+          reel.style.transition = "background-position-y 1s ease-out";
+          reel.style.backgroundPositionY = `${finalOffset}px`;
+        });
+
+        setTimeout(async () => {
+          setMessage(data.win ? `🎉 You won ${data.winnings}!` : "No luck this time!");
+          await fetchBalance();
+          setSpinning(false);
+        }, 1000);
+      }, spinDuration);
+    } catch (err) {
+      setMessage("Spin error: " + err.message);
+      setSpinning(false);
+    }
+  };
+
+  return (
+    <div className="sm-screen">
+      <style>{`
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body { height: 100%; font-family: "Work Sans", sans-serif; }
+
+        .sm-screen {
+          display: flex;
+          min-height: 100vh;
+          background: #0b1324;
+          color: white;
+        }
+
+        /* Left Sidebar */
+        .sm-side {
+          width: 280px;
+          min-width: 280px;
+          background: linear-gradient(180deg, #573ff5 0%, #7c3aed 100%);
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          padding: 40px 20px;
+          box-shadow: 4px 0 20px rgba(0,0,0,0.3);
+        }
+
+        .sm-brand {
+          font-size: 28px;
+          font-weight: 900;
+          text-align: center;
+          line-height: 1.3;
+          margin-bottom: 20px;
+          text-shadow: 0 0 16px rgba(255,255,255,0.3);
+        }
+
+        /* Slot emoji above balance */
+        .sm-slot-icon {
+          font-size: 36px;
+          margin-bottom: 12px;
+          text-shadow: 0 0 12px #fff, 0 0 24px #ff3c00;
+        }
+
+        .sm-balance {
+          background: rgba(0,0,0,0.25);
+          border: 2px solid rgba(255,255,255,0.2);
+          border-radius: 16px;
+          padding: 20px;
+          text-align: center;
+          width: 100%;
+        }
+
+        .sm-balance-label {
+          font-size: 12px;
+          color: rgba(255,255,255,0.75);
+          margin-bottom: 8px;
+          text-transform: uppercase;
+          letter-spacing: 1.5px;
+        }
+
+        .sm-balance-value {
+          font-size: 32px;
+          font-weight: 900;
+          color: #4ade80;
+          text-shadow: 0 0 12px rgba(74,222,128,0.5);
+        }
+
+        /* Main Game Area */
+        .sm-main {
+          flex: 1;
+          padding: 20px;
+          overflow-y: auto;
+        }
+
+        .sm-container {
+          max-width: 800px;
+          margin: 0 auto;
+          background: rgba(0,0,0,0.25);
+          border-radius: 20px;
+          padding: 20px;
+          box-shadow: 0 12px 40px rgba(0,0,0,0.3);
+        }
+
+        .sm-title {
+          text-align: center;
+          font-size: 28px;
+          font-weight: 900;
+          margin-bottom: 20px;
+        }
+
+        .sm-slots {
+          display: flex;
+          justify-content: center;
+          gap: 16px;
+          margin-bottom: 20px;
+        }
+
+        .reel {
+          width: 80px;
+          height: 79px;
+          background-image: url(${slotReel});
+          background-repeat: repeat-y;
+          background-position-y: 0;
+          border: 3px solid rgba(255,255,255,0.25);
+          border-radius: 12px;
+          box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+
+        .sm-control-panel {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 16px;
+          margin-bottom: 20px;
+        }
+
+        .sm-digital-screen {
+          font-size: 32px;
+          font-weight: 900;
+          padding: 12px 24px;
+          background: rgba(255,255,255,0.1);
+          border-radius: 12px;
+          text-align: center;
+          min-width: 80px;
+        }
+
+        .arrow-buttons {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+
+        .arrow-btn {
+          padding: 8px 12px;
+          font-size: 16px;
+          font-weight: 900;
+          border: none;
+          border-radius: 8px;
+          background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+          color: white;
+          cursor: pointer;
+          transition: 0.2s;
+        }
+
+        .arrow-btn:hover:not(:disabled) {
+          transform: scale(1.05);
+        }
+
+        .arrow-btn:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+        }
+
+        .sm-spin-button {
+          display: block;
+          width: 100%;
+          padding: 14px 0;
+          font-size: 20px;
+          font-weight: 900;
+          border: none;
+          border-radius: 12px;
+          background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+          color: white;
+          cursor: pointer;
+          margin-bottom: 20px;
+        }
+
+        .sm-result-message {
+          text-align: center;
+          font-size: 20px;
+          font-weight: 700;
+          margin-bottom: 20px;
+        }
+
+        .sm-back {
+          display: block;
+          margin: 20px auto 0;
+          background: none;
+          border: none;
+          font-size: 16px;
+          font-weight: 700;
+          color: rgba(255,255,255,0.85);
+          cursor: pointer;
+        }
+
+        .sm-back:hover {
+          color: white;
+        }
+      `}</style>
+
+      {/* Left Sidebar */}
+      <div className="sm-side">
+        <div className="sm-brand">GAMBLERS<br />PARADISE</div>
+        <div className="sm-slot-icon">🎰</div>
+        <div className="sm-balance">
+          <div className="sm-balance-label">Balance</div>
+          <div className="sm-balance-value">${balance}</div>
+        </div>
+      </div>
+
+      {/* Main Game Area */}
+      <div className="sm-main">
+        <div className="sm-container">
+          <h2 className="sm-title">Slot Machine</h2>
+
+          <div className="sm-slots" ref={slotsRef}>
+            <div className="reel"></div>
+            <div className="reel"></div>
+            <div className="reel"></div>
+          </div>
+
+          <div className="sm-control-panel">
+            <div className="sm-digital-screen">{bet.toString().padStart(3, "0")}</div>
+            <div className="arrow-buttons">
+              <button className="arrow-btn up" onClick={() => setBet(b => Math.min(b+1,999))}>▲</button>
+              <button className="arrow-btn down" onClick={() => setBet(b => Math.max(b-1,0))}>▼</button>
+            </div>
+          </div>
+
+          <button className="sm-spin-button" onClick={spinRequest} disabled={spinning}>
+            {spinning ? "SPINNING..." : "SPIN"}
+          </button>
+
+          <div className="sm-result-message">{message}</div>
+
+          <button className="sm-back" onClick={() => navigate('/LandingPage')}>← Back to Games</button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default SlotMachine;

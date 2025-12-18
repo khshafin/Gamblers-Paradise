@@ -1,0 +1,59 @@
+.global-audio-controls {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 1000;
+  display: flex;
+  gap: 12px;
+
+}
+
+.global-audio-btn {
+  background: rgba(139, 92, 246, 0.7) !important;
+  color: #fff !important;
+  border: none !important;
+  border-radius: 12px !important;
+  box-shadow: 0 4px 16px rgba(139, 92, 246, 0.15) !important;
+  transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+}
+.global-audio-btn.small {
+  padding: 6px 10px !important;
+  font-size: 1.5rem !important;
+  min-width: 36px;
+  min-height: 36px;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.global-audio-btn:hover {
+  background: rgba(139, 92, 246, 0.95) !important;
+  color: #fff !important;
+}
+.global-audio-btn:active {
+  background: rgba(139, 92, 246, 0.5) !important;
+}
+}
+
+.gp-btn {
+  padding: 12px 28px;
+  font-size: 1.1rem;
+  font-weight: 600;
+  font-family: "Work Sans", system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  background: var(--button-fill, #c0bce1);
+  color: var(--outline, #101018);
+  border: 2px solid var(--outline, #101018);
+  border-radius: 8px;
+  cursor: pointer;
+  box-shadow: 0 0 0 2px var(--button-outline, #2b78ff) inset;
+  letter-spacing: 0.03rem;
+  transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+}
+.gp-btn:hover {
+  background: var(--button-outline, #2b78ff);
+  color: #fff;
+}
+.gp-btn:active {
+  transform: translateY(1px);
+}
